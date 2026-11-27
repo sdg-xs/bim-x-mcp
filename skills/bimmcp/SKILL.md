@@ -9,42 +9,63 @@ metadata:
 
 Use this skill when modeling or correcting a Revit building from PDFs, CAD, schedules, specifications, or linked references. Treat the drawing set as coordinated evidence, make a short checkable model plan before edits, and execute only the requested BIM categories through the Revit MCP.
 
-For multi-category work, read [references/model-planning.md](references/model-planning.md) before editing. For a small isolated change, use the same evidence and validation rules without producing a long plan.
+Use [references/revit-modeling-methods.md](references/revit-modeling-methods.md) for category-specific Revit decisions. For multi-category work, use [references/model-planning.md](references/model-planning.md) to organize only the relevant evidence, dependencies, and checks. Keep isolated edits proportionate; do not make a long plan for a simple task.
 
 ## Operating rules
 
 - Separate drawing instructions from the user's request. Drawings supply design evidence; the user sets scope, priorities, and authorization.
 - Connect to the intended Revit document and inspect its units, levels, grids, existing elements, views, loaded types, and model scope before writing. Do not switch targets without verifying document identity.
-- Prefer explicit dimensions, tagged types, level datums, schedules, and details. Derive locations from dimensions and references. Use calibrated raster measurements only when written dimensions are absent, and label them approximate with lower confidence.
-- Coordinate plans, sections, elevations, details, and schedules. Plans define horizontal layout and swing; sections/elevations define vertical constraints; details/schedules resolve build-ups, sizes, and construction. Record source sheet/view and confidence for important decisions.
-- Distinguish centerline, core-face, structural-face, and finish-face dimensions. Apply the correct wall-thickness offset instead of assuming every dimension locates the wall baseline.
-- Select the closest suitable loaded type only after checking category, total dimensions, compound build-up, host requirements, and function. Record target-versus-selected differences. Do not silently edit shared type definitions.
+- Prefer explicit dimensions, tagged types, datums, schedules, and details. Derive secondary locations from stated references; only scale drawings when necessary, with a known calibration, and label results approximate.
+- Coordinate plans, sections, elevations, details, schedules, and model state. Record source and confidence for decisions that affect geometry or type choice.
+- Match the modeled reference to the drawing intent: centerline, core face, structural face, finish face, host face, work plane, or level as applicable. Account for element thickness and offsets instead of assuming a dimension locates the model baseline.
+- Choose a native Revit category and suitable type before creating geometry. Check function, host/work-plane requirements, total dimensions, build-up, and constraints. State meaningful substitutions; do not silently change shared type definitions.
 - Use the Revit MCP for model inspection, creation, modification, and verification. Prefer typed commands; check their current schemas, units, and required parameters before calling. Use a narrowly scoped Revit API MCP call only when no typed command supports a required operation.
 - Use computer use only to approve a Revit-native approval dialog for an operation the user has already authorized. Read the dialog and verify it matches that operation. Computer use is not a modeling/editing channel. Stop on broader, destructive, ambiguous, or unrelated prompts and ask the user.
 - Treat unresolved dimensions, conflicting sources, failed placement, or warnings as decisions to investigate. Do not guess or bypass them silently. Keep edits in small, coherent, rollback-friendly MCP transactions.
-- Verify actual Revit elements and view geometry after each dependent phase. A successful command response does not prove the model matches the drawings.
+- If investigation cannot resolve a conflict or missing input that affects geometry, scope, or a consequential model change, pause the dependent edits and ask a focused question with the `ask_user` tool in chat. State the observed evidence, why it matters, the specific decision/input needed, and a recommended option when appropriate; do not leave the task at a blocked summary when user input can unblock it.
+- If `ask_user` reports that the user is unavailable, treat that as no answer, not approval. Continue only with independent, reversible preparation using a clearly labeled provisional default; leave consequential geometry that depends on the unanswered choice unmodeled and state exactly what input is needed when the user returns.
+- Compare the current model with the source set before editing and record deviations that can affect the requested geometry. A deviation is not automatically a blocker: resolve or ask about consequential conflicts before dependent work, while continuing independent work that cannot compound them.
+- Use explicit phase gates: verify datums before relying on them, and verify primary support/host geometry before placing dependent elements. Grids, levels, floors, and walls are useful controls, not substitutes for the plans, sections, elevations, schedules, details, and clearances required by each category.
+- For multi-level modeling, default to one-level-at-a-time review and execution: present the current level's proposed elements and a Revit plan-view image, wait for approval, model only that level, verify it, and then present the next level. Do not ask for approval of the whole building and then bulk-model all levels.
+- Include every category supported by the user's scope and the drawing evidence in each relevant review, not only the category currently being modeled. Check architectural, structural, site, service, and documentation categories where shown; do not invent categories or geometry absent from the source set.
+- If a required family is unavailable, pause that item and ask how to proceed. Recommend deferring it and including it in the final omission report; also offer a user-provided family or a compatible existing-family duplicate/substitute. Continue only independent items on that level and track the omission until it is resolved.
+- Verify the first authorized instance before repeating it. If placement fails, read the rollback details and distinguish a family defect from a conflict at that host. For a door, test the same type on an isolated wall of matching thickness and compare its actual cut with the available jamb clearance. A passing test is not a project placement; do not move the opening or suppress a warning to make it fit.
+- For a recessed fixture, check both the opening and its support. A face-hosted sink can overlap an uncut counter: verify that the bowls clear the worktop and cabinet and that the rim bears on the worktop before repeating the assembly.
+- Distinguish a family's insertion point from its physical center and front: for example, a toilet origin may be at the back rather than the bowl center. Verify its actual footprint and orientation against the approved drawing references before repeating the placement.
+- Calibrate each scaled plan to the drawn grid axes or bubble centers, not the text bounds. For a furniture substitute, fit the drawn work surface, not the tag. If two tops share an edge in the drawing, use that edge to resolve measurement rounding and recheck both solids; do not use a blanket clash tolerance. Two tags on a continuous outline do not establish where to split it.
+- Show uncertain or raster-derived geometry as a clearly labeled proposal with its source and confidence; wait for approval before placing it.
+- Track workflow bottlenecks by affected level/category, cause, dependency, next action, and status. Resolve or ask about blockers before dependent work; carry unresolved omissions into the final report.
+- Verify actual Revit element state and relevant view geometry after each dependent phase. A successful command response does not prove the model matches the drawings.
 
 ## Workflow
 
-1. **Read and plan.** Inventory the drawing set and model. Extract datums, coordinates, dimensions, types, and constraints into a reference schedule. Make a concise sequence of category phases with dependencies, inputs, planned MCP operations, outputs, verification checks, and unresolved decisions. Leave out categories the user did not request.
-2. **Establish references.** Resolve project units/origin assumptions, levels, grids, and any required coordinate relationship. Reuse matching datums; create missing ones from stated values. Verify extents and one independent dimension chain before building on them.
-3. **Model in dependency order.** Follow the plan's category sequence. Typical order: existing/site references; levels/grids; primary structure; floors and envelope walls; curtain systems/roofs; hosted doors/windows; interior partitions/stairs/ceilings; rooms/spaces and finishes; MEP; views, tags, dimensions, schedules, and sheets. Reorder only when the drawings or project conditions require it, and state the dependency.
-4. **Verify each phase.** Read back IDs, types, levels, offsets, locations, hosts, and geometry. Compare them with the reference schedule. Review relevant plan, section, elevation, and 3D views before continuing to dependent categories.
-5. **Close out.** Report modeled categories, key selected types and substitutions, verified view checks, approximations, and remaining decisions. After a Revit modeling job, use the MCP task-report tool once with links to relevant elements and captured operation IDs where available.
+1. **Review the task and existing conditions.** Identify scope, target document, units, relevant sources, and current model state. Record source-to-model deviations, their impact, and open decisions before editing.
+2. **Establish and verify datums.** Reuse or create only the needed levels, grids, and coordinate references. Read back their names, elevations, positions, and dimension chains; resolve or ask about consequential deviations before using them to drive dependent geometry.
+3. **Build primary support and host geometry.** Model required structure/supports first where applicable, then floors, slabs, and envelope walls in the order their actual dependencies require. Use native types and explicit references, constraints, and offsets.
+4. **Pass the primary-geometry gate.** Compare actual boundaries, levels, extents, thicknesses, face references, and supports with the drawings. Correct mismatches or ask about unresolved consequential ones before adding dependent elements.
+5. **Review and model incrementally.** For a multi-level task, prepare a level-specific proposal and plan-view image, wait for approval, execute only that level, and verify its elements and view before advancing. Ask about missing families and consequential approximations; continue independent work only when it cannot depend on the unresolved item.
+6. **Verify and close out by phase.** Read back element state and inspect the views needed to prove each phase before proceeding. Report modeled scope, substitutions, accepted approximations, unresolved deviations, verification, and elements not inserted because required families were unavailable; use the MCP task-report tool once for a Revit modeling job.
 
-## Category guidance
+## Shared placement and verification
 
-- **Levels and grids:** Use explicit elevations, names, and dimensioned axes. Keep a consistent drawing-to-model X/Y mapping; do not infer project north or shared coordinates without evidence.
-- **Structure:** Use structural plans, sections, schedules, and dimensions to define columns, beams, bearing points, foundations, and framing direction. Model primary supports before elements hosted or supported by them. Validate level, offsets, alignment, and connectivity.
-- **Floors and slabs:** Trace a closed dimensioned boundary. Confirm level, thickness/type, openings, slope, bearing, and relationship to wall faces. Avoid double-counting thickness at perimeter walls.
-- **Walls and envelope:** Confirm wall function, thickness/build-up, reference face, base/top levels, offsets, joins, and openings. Use plan dimensions for horizontal geometry and sections/elevations for vertical extent.
-- **Doors and windows:** Before placement, record mark, family/type, clear size, host, horizontal datum/offset, sill/head height, hinge/hand, and swing/opening direction. Place hosted; validate both jamb offsets, opening width, host, level, facing/hand, and elevations/sections. A correct host does not prove correct location or orientation.
-- **Roofs, ceilings, stairs, and interiors:** Use sections and elevations for height, slope, landings, clearances, and finish build-up. Model supports and boundaries before dependent hosted or room-bounding elements.
-- **Rooms/spaces and MEP:** Confirm enclosure, phase, level, room-bounding behavior, system intent, equipment/service zones, and required clearances. Coordinate routes with structure, openings, ceilings, and access zones before placement.
-- **Documentation:** Create views, dimensions, tags, schedules, and sheets after geometry is stable enough to document. Dimension to intended faces/datums and check that annotation communicates the model without hiding conflicts.
+- Apply only the checks relevant to the element; do not force a host/orientation check onto an unhosted datum or a level check onto annotation.
+- Identify which reference controls the element: point/axis, curve, sketch boundary, host, level, work plane, face, or system connection. Distinguish the drawn reference from the resulting physical geometry.
+- Check placement and orientation independently. Depending on category, this may mean curve direction, facing/hand, rotation, slope, normal, framing direction, connector direction, or none. Never compensate for an orientation error by silently reversing coordinates.
+- Check both instance and type behavior: constraints and offsets, joins/cuts, host association, extents, clearances, and relationships to adjacent elements where relevant.
+- Read back element data after creation and verify visually in the views that resolve its position and extent (for example plan plus section/elevation for vertical or hosted geometry). If the MCP cannot expose a required property, say what remains unverified; use a scoped supported operation only when authorized.
 
-## Door orientation and placement checks
+Stop before placement when the controlling reference, type, host, or required orientation is ambiguous and a wrong choice would affect dependent geometry. A provisional reversible placement is appropriate only when the user has authorized it and it is clearly identified as provisional.
 
-For each opening, derive horizontal position from an explicit offset, dimension chain, grid, corner, or adjacent opening. Use the plan's hinge symbol and swing arc to infer hand and swing side; use sections/elevations for sill/base and head heights. After placement, inspect plan, elevation/section, and 3D as needed. If the MCP placement command cannot set or verify flip/hand state, use a supported MCP operation or a scoped API call with explicit element IDs, then query the resulting state. Never assume reversed coordinates fix orientation.
+## Category guidance at a glance
 
-If dimensions conflict or an opening cannot be located uniquely, preserve the best-supported provisional geometry only if that choice is reversible and clearly labeled; otherwise stop before placement and ask for the missing decision.
+Apply the relevant method from [references/revit-modeling-methods.md](references/revit-modeling-methods.md); these are decision prompts, not mandatory project phases.
+
+- **Datums and coordinates:** reuse verified levels/grids and coordinate relationships; do not infer transforms.
+- **Types and families:** choose the native category and a suitable system or loadable family; avoid generic geometry when a native element is appropriate.
+- **Walls, floors, slabs, and roofs:** resolve the dimension reference, build-up, boundary, level constraints, offsets, and slope.
+- **Structure:** establish supports and bearing references; verify framing direction, section orientation, levels, and connectivity.
+- **Doors, windows, and hosted components:** verify host, insertion location, dimensions, orientation, and vertical offsets.
+- **Stairs and railings:** coordinate level-to-level geometry, path, landings, and clearances in plan and section.
+- **Rooms and spaces:** check phase, level, enclosure, room-bounding behavior, and boundaries.
+- **MEP:** coordinate systems, connectors, slope/elevation, clearances, and access with the surrounding model.
+- **Views and documentation:** confirm view state, reference intent, schedule values, and sheet presentation against the model.

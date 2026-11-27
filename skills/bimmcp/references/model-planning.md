@@ -2,6 +2,8 @@
 
 Use this planning method before multi-category Revit work. It adapts the useful structure of implementation planning to physical model work: name the evidence and dependencies, make each phase small and verifiable, and close the loop against the source drawings. The result may be a concise in-chat plan or a task-specific Markdown note when the user requests a saved artifact.
 
+Keep the plan proportional to the request: a small edit needs only focused checks; multi-category work benefits from a concise phase sequence. Use [revit-modeling-methods.md](revit-modeling-methods.md) for Revit-specific element, placement, constraint, and verification decisions. Do not copy every category into a plan when it is outside scope.
+
 ## Plan header
 
 - **Goal:** one sentence describing the model outcome and requested categories.
@@ -29,7 +31,7 @@ Use written dimensions first. Derive secondary locations arithmetically and show
 
 ## Sequence category phases by dependency
 
-Include only categories in scope. For each phase, write: **inputs/evidence; elements and Revit MCP operations; expected result; read-back checks; view checks; unresolved decisions.** A phase is complete only when those checks pass or remaining issues are explicitly carried forward.
+Include only categories in scope. For each phase, record only what makes it actionable: **inputs/evidence; elements and relevant operations; expected result; checks; unresolved decisions.** Apply placement checks that matter for those elements (for example host, level, work plane, orientation, slope, or connectivity), rather than requiring every check for every category. A phase is complete only when its relevant checks pass or remaining issues are explicitly carried forward.
 
 | Phase | Typical categories | Depends on | Main checks before next phase |
 |---|---|---|---|
@@ -45,15 +47,51 @@ Include only categories in scope. For each phase, write: **inputs/evidence; elem
 
 This is a default dependency graph, not a mandatory list. For example, a small architectural plan can omit structural or MEP phases. If a project-specific dependency changes the order, name it in the plan. Do not model a dependent category until its host/control geometry is stable enough to verify.
 
+## Phase gates and deviation tracking
+
+Start with a source-to-model review and record deviations that could affect the requested geometry. For each material deviation, note the source and expected value, current model value, delta, impact on dependent work, and status (corrected, user-approved provisional, or unresolved). Use project tolerances or the precision of the source dimensions; do not invent a universal tolerance. A deviation is not automatically a reason to stop all work: pause only the geometry that depends on an unresolved consequential choice, and continue independent work that cannot compound it.
+
+Use these gates before moving downstream:
+
+1. **Datums:** read back levels, grids, coordinate mapping, and dimension chains; compare them with the drawings and existing model. Resolve consequential differences before using the datums to locate primary geometry.
+2. **Primary supports and hosts:** after the applicable structure, floors, and walls are modeled, verify boundaries, levels, heights, thickness/build-up, face references, offsets, and support/host relationships against the relevant plan and vertical views. Correct or escalate consequential mismatches before dependent placement.
+3. **Specific/dependent elements:** place openings, stairs, interiors, services, and other detailed categories only after their controlling geometry is stable. Use their own plans, sections, elevations, schedules, details, and clearance requirements; grids, levels, floors, and walls alone may not provide enough evidence.
+
+At each gate, compare read-back Revit state and relevant views with the reference schedule. Carry forward only explicit, understood, and appropriately authorized assumptions; do not silently propagate a deviation into later phases.
+
+## Level-by-level review and execution
+
+For multi-level work, default to an incremental approval loop unless the user requests another cadence. Do not present a whole-building review and then model every level in bulk. Review all requested categories supported by the drawings at each level, not only the most recently active category. Exclude categories not requested or not evidenced.
+
+1. Prepare one level at a time. Inventory applicable categories and show a Revit plan-view image plus a concise proposal table containing category, element/mark, proposed family and type, dimensions, host/location references, source, confidence, and deviations or missing families. Include relevant cross-level categories (such as stairs or roof) in their own review gate.
+2. Wait for the user's approval before changing that level. Model only the approved level, then read back the created elements and inspect the same plan view plus any section/elevation needed to verify vertical placement.
+3. Correct or escalate issues on that level before presenting the next level. Continue only after the current level passes its checks or its remaining deviations are explicitly accepted.
+4. If a required family is unavailable, pause the affected item and ask whether the user will provide/load a family or approve a compatible existing-family duplicate/substitute. Continue independent items on the current level when they do not depend on that item. Track omitted items for the final missing-family report.
+5. If a location or dimension is raster-derived or otherwise uncertain, show the proposed value, derivation, and confidence in the level review; do not place it until the user approves that approximation.
+6. Treat roofs and other cross-level elements as their own review gate after the controlling floor levels are complete.
+
+Keep the level review actionable and brief. Do not ask the user to approve elements whose type, location, and controlling references are already explicit and verified in the proposal.
+
+## Bottleneck tracking
+
+Maintain a short task-level register of bottlenecks discovered during drawing review and modeling. For each, record the affected level/category, cause (for example missing family, unclear or conflicting dimension, unsupported operation, host limitation, or dependency), impact, next action or user decision, and status. Resolve blockers before dependent work, continue independent work when safe, and carry unresolved or skipped elements into the final report. Do not silently omit a category because its family or operation is unavailable.
+
 ## Make each phase checkable
 
 Write short actions with observable completion conditions. Good examples:
 
 - “Read the Level 1 and Level 2 annotations; record elevations and source views; confirm their difference matches the section.”
 - “Create grids A–D from the dimension schedule; query their coordinates; compare outer grid spacing with the overall plan dimension.”
-- “Place door D07 in host wall W12 from the specified jamb offset; query host, location, type and level; compare swing and both jambs in plan, then head height in section.”
+- “Place beam B12 between the documented supports; confirm type, level, offsets, span direction, and end positions, then compare the physical section to the structural section.”
+- “Place door D07 in host wall W12 from the specified jamb offset; confirm host, size, level, hand, and swing in plan, then sill/head in section.”
 
 Avoid vague actions such as “model the plan,” “fix doors,” or “check everything.” Split a phase when independent parts need different sources or validations. Keep dependent operations together only when one coherent transaction is safer and reversible.
+
+## Escalate unresolved decisions
+
+Investigate a source/model conflict against the available plans, sections, elevations, schedules, details, units, and Revit state first. If a missing or conflicting input still affects geometry, scope, or a consequential model change, pause that dependent work and ask the user through the `ask_user` tool in chat. Give the relevant source and current-model values, explain the impact, ask for the exact decision or missing input, and offer a recommended option when the evidence supports one. Do not guess, silently abandon the task, or provide only a blocked close-out when a focused question can unblock it. Continue only independent work that cannot compound the unresolved decision; after the user responds, update the reference schedule and proceed.
+
+If `ask_user` reports that the user is unavailable (for example, in an unattended or autopilot session), treat that as no answer rather than confirmation. Continue only with independent, reversible preparation using a clearly labeled provisional default. Do not model consequential geometry that depends on the unanswered choice; record the exact input needed and resume that work when the user can respond.
 
 ## MCP execution and approval boundary
 
@@ -68,8 +106,8 @@ Avoid vague actions such as “model the plan,” “fix doors,” or “check e
 - Every requested category appears in a phase, and unrequested categories are excluded.
 - Every category has its required host, datum, or upstream geometry identified.
 - Each critical value traces to a named source or is explicitly marked derived/approximate.
-- Wall dimension faces and thickness offsets are accounted for.
-- Every opening has an explicit location and orientation check, including plan plus vertical evidence.
+- Dimension references and physical offsets are accounted for where they affect the element.
+- Each element has the applicable location, host/datum, constraint, orientation, or connectivity checks, with views suited to the property being verified.
 - Each phase has a read-back and view-based pass condition.
 - Conflicts and unresolved choices are listed, not hidden in coordinates or family defaults.
 - The plan is proportionate: enough detail to guide safe modeling, without duplicating the whole drawing set.
