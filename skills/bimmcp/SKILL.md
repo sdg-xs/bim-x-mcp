@@ -28,7 +28,7 @@ Use [references/revit-modeling-methods.md](references/revit-modeling-methods.md)
 - Use explicit phase gates: verify datums before relying on them, and verify primary support/host geometry before placing dependent elements. Grids, levels, floors, and walls are useful controls, not substitutes for the plans, sections, elevations, schedules, details, and clearances required by each category.
 - For multi-level modeling, default to one-level-at-a-time review and execution: present the current level's proposed elements and a Revit plan-view image, wait for approval, model only that level, verify it, and then present the next level. Do not ask for approval of the whole building and then bulk-model all levels.
 - Include every category supported by the user's scope and the drawing evidence in each relevant review, not only the category currently being modeled. Check architectural, structural, site, service, and documentation categories where shown; do not invent categories or geometry absent from the source set.
-- If a required family is unavailable, pause that item and ask how to proceed. Recommend deferring it and including it in the final omission report; also offer a user-provided family or a compatible existing-family duplicate/substitute. Continue only independent items on that level and track the omission until it is resolved.
+- If a required family is unavailable, pause that item and ask how to proceed. Recommend deferring it and including it in the final omission report; also offer a user-provided family, a compatible existing-family duplicate/substitute, or a new family from the companion [family creator](#companion-family-creator). Continue only independent items on that level and track the omission until it is resolved.
 - Verify the first authorized instance before repeating it. If placement fails, read the rollback details and distinguish a family defect from a conflict at that host. For a door, test the same type on an isolated wall of matching thickness and compare its actual cut with the available jamb clearance. A passing test is not a project placement; do not move the opening or suppress a warning to make it fit.
 - For a recessed fixture, check both the opening and its support. A face-hosted sink can overlap an uncut counter: verify that the bowls clear the worktop and cabinet and that the rim bears on the worktop before repeating the assembly.
 - Distinguish a family's insertion point from its physical center and front: for example, a toilet origin may be at the back rather than the bowl center. Verify its actual footprint and orientation against the approved drawing references before repeating the placement.
@@ -55,6 +55,15 @@ Use [references/revit-modeling-methods.md](references/revit-modeling-methods.md)
 - Read back element data after creation and verify visually in the views that resolve its position and extent (for example plan plus section/elevation for vertical or hosted geometry). If the MCP cannot expose a required property, say what remains unverified; use a scoped supported operation only when authorized.
 
 Stop before placement when the controlling reference, type, host, or required orientation is ambiguous and a wrong choice would affect dependent geometry. A provisional reversible placement is appropriate only when the user has authorized it and it is clearly identified as provisional.
+
+## Companion family creator
+
+When the user asks for a missing loadable family to be created, use the companion `revit-family-creator` skill from [sdg-xs/revitxgpt-family-creator-skill](https://github.com/sdg-xs/revitxgpt-family-creator-skill). Install it beside this skill in a folder named `revit-family-creator`; see the repository README. If it is not installed, report that and give the installation command instead of improvising generic geometry.
+
+- Follow the companion skill for the Dynamo graph, family geometry, and family-file checks. BIMMCP stays responsible for the project evidence, placement, and model verification.
+- Brief it from the drawing evidence: source sheet/detail, mark, dimensions, native category, host or work-plane behavior, insertion point, orientation, and the substitute or omission it resolves.
+- Before loading, check the new file's name, category, single type, and actual bounds against that brief. Do not overwrite an existing family file or a loaded family with the same name.
+- Load and place it through the Revit MCP with the normal placement checks: verify the first instance before repeating it. Report the result as a drawing-based approximation unless a manufacturer product is confirmed.
 
 ## Category guidance at a glance
 

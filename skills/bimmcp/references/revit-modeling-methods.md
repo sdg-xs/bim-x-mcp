@@ -146,3 +146,4 @@ Use sources according to what they establish:
 - [BIMForum: Level of Development Specification](https://bimforum.org/resource/lod-level-of-development-lod-specification/)
 - [ISO 19650-1: Concepts and Principles](https://www.iso.org/standard/68078.html)
 - [Autodesk University: Increase the Reliability of Your Revit Model with Better Modeling Habits](https://www.autodesk.com/autodesk-university/article/Increase-Reliability-Your-Revit-Model-Better-Modeling-Habits-2019)
+- [SDG-XS: Revit Family Creator companion skill](https://github.com/sdg-xs/revitxgpt-family-creator-skill) for missing loadable families. It is a Dynamo family-authoring workflow, not a source of project dimensions or design intent.
